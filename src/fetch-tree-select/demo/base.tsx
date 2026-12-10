@@ -6,14 +6,14 @@ export default () => {
   return (
     <FetchTreeSelect
       style={{ width: 300 }}
-      fetchRequest={() => {
+      fetchOptions={() => {
         return Promise.resolve([
           { id: 1, name: '小明', children: [{ id: 11, name: '小明1' }] },
           { id: 2, name: '小红' },
         ]);
       }}
       fieldNames={{ label: 'name', value: 'id' }}
-      initialValueOptions={[{ id: 2, name: '小红' }]}
+      initialOptions={[{ id: 2, name: '小红' }]}
       value={value}
       onChange={setValue}
     />
