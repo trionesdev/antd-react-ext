@@ -6,10 +6,11 @@ import {
   FormProps,
   Space,
 } from 'antd';
-import React, { FC, useRef, type SyntheticEvent } from 'react';
+import React, { useRef, useState, type SyntheticEvent } from 'react';
 import DrawerInnerForm, { DrawerInnerFormHandle } from './drawer-inner-form';
+import type { DrawerFormSubmit, DrawerFormValues } from './types';
 
-export type DrawerFormProps = {
+export type DrawerFormProps<Values = any> = {
   /**
    * @description 触发标签
    * @default
@@ -37,17 +38,16 @@ export type DrawerFormProps = {
    * @description 提交回调
    * @default
    */
-  onSubmit?: (values: any, form?: FormInstance<any>) => Promise<any> | void;
-  form?: FormInstance;
-  /**
-   * @description 表单值
-   * @default
-   */
-  formValues?: any;
-  formProps?: Omit<FormProps, 'form' | 'children'>;
+  onSubmit?: DrawerFormSubmit<Values>;
+  /** 表单校验通过后，提交回调抛错或拒绝时触发。 */
+  onSubmitError?: (error: unknown) => void;
+  form?: FormInstance<Values>;
+  /** 通过 setFieldsValue 合并到表单的部分字段值。 */
+  formValues?: DrawerFormValues<Values>;
+  formProps?: Omit<FormProps<Values>, 'form' | 'children'>;
 } & DrawerProps;
 
-export const DrawerForm: FC<DrawerFormProps> = ({
+export const DrawerForm = <Values = any,>({
   trigger,
   cancelText = '取消',
   okText = '确定',
@@ -55,19 +55,21 @@ export const DrawerForm: FC<DrawerFormProps> = ({
   onTriggerClick,
   onOk,
   onCancel,
-
   onSubmit,
+  onSubmitError,
   form,
   formValues,
   formProps,
   ...rest
-}) => {
-  const formRef = useRef({} as DrawerInnerFormHandle);
+}: DrawerFormProps<Values>) => {
+  const formRef = useRef<DrawerInnerFormHandle>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (submitting) return;
     onOk?.(e);
-    if (onSubmit) {
-      formRef.current.submit();
+    if (onSubmit || formProps?.onFinish || formProps?.onFinishFailed) {
+      formRef.current?.submit();
     }
   };
 
@@ -79,7 +81,7 @@ export const DrawerForm: FC<DrawerFormProps> = ({
     <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
       <Space>
         <Button onClick={handleCancel}>{cancelText}</Button>
-        <Button type={`primary`} onClick={handleSubmit}>
+        <Button type="primary" loading={submitting} onClick={handleSubmit}>
           {okText}
         </Button>
       </Space>
@@ -88,7 +90,9 @@ export const DrawerForm: FC<DrawerFormProps> = ({
   return (
     <>
       {trigger &&
-        React.isValidElement(trigger) &&
+        React.isValidElement<{ onClick?: (e?: SyntheticEvent) => void }>(
+          trigger,
+        ) &&
         React.cloneElement(trigger, {
           ...trigger.props,
           onClick: (e?: SyntheticEvent) => {
@@ -97,11 +101,13 @@ export const DrawerForm: FC<DrawerFormProps> = ({
           },
         })}
       <Drawer {...rest} footer={footer === undefined ? footerEl : footer}>
-        <DrawerInnerForm
+        <DrawerInnerForm<Values>
           ref={formRef}
           {...formProps}
           form={form}
           onSubmit={onSubmit}
+          onSubmitError={onSubmitError}
+          onSubmittingChange={setSubmitting}
           formValues={formValues}
         >
           {rest.children}

@@ -7,64 +7,68 @@ import {
 } from './drawer-form';
 
 type DrawerCloseEvent = Parameters<NonNullable<DrawerProps['onClose']>>[0];
+type CloseResult = boolean | void | Promise<unknown>;
 
-type DrawerFormShowProps = Omit<
-  DrawerFormProps,
-  'open' | 'afterOpenChange' | 'onClose' | 'onCancel'
+type DrawerFormShowProps<Values> = Omit<
+  DrawerFormProps<Values>,
+  'open' | 'onClose' | 'onCancel'
 > & {
-  /**
-   * @description 关闭回调，如果有回调函数，返回结果是 Promise.resolve(true) 的时候关闭。如果没有回调函数，直接关闭
-   * @default
-   */
-  onClose?: (e: DrawerCloseEvent) => Promise<any>;
-  /**
-   * @description 取消回调
-   * @default
-   */
-  onCancel?: (e: React.MouseEvent<HTMLButtonElement>) => Promise<any>;
+  /** 返回 false 或拒绝 Promise 时保留抽屉。 */
+  onClose?: (e: DrawerCloseEvent) => CloseResult;
+  /** 返回 false 或拒绝 Promise 时保留抽屉。 */
+  onCancel?: (e: React.MouseEvent<HTMLButtonElement>) => CloseResult;
 };
 
-const show = (options?: DrawerFormShowProps) => {
+const show = <Values = any,>(options?: DrawerFormShowProps<Values>) => {
   const div = document.createElement('div');
-  const body = document.body;
-  body.appendChild(div);
-  const root = ReactDOM.createRoot(div as HTMLElement);
+  document.body.appendChild(div);
+  const root = ReactDOM.createRoot(div);
+  let status: 'open' | 'checking' | 'closing' | 'closed' = 'open';
 
-  function destroy() {
-    setTimeout(() => root.unmount());
-    if (div.parentNode) {
-      div.parentNode.removeChild(div);
+  async function requestClose(callback: () => CloseResult) {
+    if (status !== 'open') return;
+    status = 'checking';
+    try {
+      if ((await callback()) === false) {
+        status = 'open';
+        return;
+      }
+    } catch (error) {
+      status = 'open';
+      console.error(error);
+      return;
     }
+    status = 'closing';
+    render(false);
   }
 
-  const handleClose: NonNullable<DrawerProps['onClose']> = (e) => {
-    if (options?.onClose) {
-      options?.onClose(e).then((result) => {
-        destroy();
+  function handleAfterOpenChange(open: boolean) {
+    if (!open && status === 'closing') {
+      status = 'closed';
+      // Wait until React finishes processing the drawer's motion callback.
+      queueMicrotask(() => {
+        root.unmount();
+        div.remove();
       });
-    } else {
-      destroy();
     }
-  };
+    options?.afterOpenChange?.(open);
+  }
 
-  const handleCancel = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (options?.onCancel) {
-      options?.onCancel?.(e).then((res) => {
-        destroy();
-      });
-    } else {
-      destroy();
-    }
-  };
+  function render(open: boolean) {
+    // Keep the drawer mounted through the closing motion, including early closes.
+    root.render(
+      <InternalDrawerForm<Values>
+        {...options}
+        open={open}
+        destroyOnHidden={false}
+        onClose={(event) => void requestClose(() => options?.onClose?.(event))}
+        onCancel={(event) => void requestClose(() => options?.onCancel?.(event))}
+        afterOpenChange={handleAfterOpenChange}
+      />,
+    );
+  }
 
-  root.render(
-    <InternalDrawerForm
-      {...options}
-      open={true}
-      onClose={handleClose}
-      onCancel={handleCancel}
-    />,
-  );
+  render(true);
 };
 type CompoundedComponent = typeof InternalDrawerForm & {
   show: typeof show;
