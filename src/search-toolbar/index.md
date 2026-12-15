@@ -1,6 +1,8 @@
 # SearchToolbar 搜索工具栏
 
-> 搜索工具栏。支持 `size`：`default` 为默认尺寸，`small` 为紧凑尺寸（更小的内边距、表单项间距，以及控件 `size="small"`），`mini` 时 padding 为 0（与 Box 一致）。
+> `size="default"` 使用默认尺寸，`size="small"` 缩小内边距、表单项间距和控件，`size="large"` 放大这三项。未设置 `size` 时继承 `ConfigProvider` 的 `componentSize`。
+>
+> 用 `style={{ padding: 0 }}` 可以移除工具栏的内边距，并与任意尺寸搭配。
 
 > 非 `inline` 模式按工具栏的内容宽度（不含内边距）匹配 Ant Design 主题断点，而不是按窗口宽度。默认 `xs`、`sm`、`md`、`lg` 及以上分别为 1、2、3、4 列，操作区占一列。单列时操作区另起一行。
 >

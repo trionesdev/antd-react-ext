@@ -42,8 +42,12 @@ export default () => {
         <SearchToolbar size="small" items={items} />
       </div>
       <div>
-        <Typography.Text type="secondary">mini</Typography.Text>
-        <SearchToolbar size="mini" items={items} />
+        <Typography.Text type="secondary">large</Typography.Text>
+        <SearchToolbar size="large" items={items} />
+      </div>
+      <div>
+        <Typography.Text type="secondary">无内边距</Typography.Text>
+        <SearchToolbar size="default" style={{ padding: 0 }} items={items} />
       </div>
     </Flex>
   );

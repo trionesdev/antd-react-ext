@@ -12,9 +12,6 @@ export const genBoxStyle = (
       backgroundColor: token.colorBgContainer,
       padding: token.padding,
 
-      [`&-mini`]: {
-        padding: 0,
-      },
       [`&-small`]: {
         padding: token.paddingSM,
       },

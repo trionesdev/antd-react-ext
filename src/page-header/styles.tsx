@@ -46,9 +46,6 @@ export const genPageHeaderStyle = (
           lineHeight: token.lineHeight,
         },
       },
-      [`&-mini`]: {
-        padding: 0,
-      },
     },
   };
 };

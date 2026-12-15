@@ -29,8 +29,8 @@ export const genSearchToolbarStyle = (
       [`&-small`]: {
         padding: token.paddingSM,
       },
-      [`&-mini`]: {
-        padding: 0,
+      [`&-large`]: {
+        padding: token.paddingLG,
       },
     },
   };

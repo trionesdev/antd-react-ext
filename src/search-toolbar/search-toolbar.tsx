@@ -30,10 +30,7 @@ const defaultSpans: ResponsiveSpans = {
   lg: defaultSpan,
 };
 
-/**
- * 与 PageHeader / Box 一致：`large` 不适用；`mini` 时 padding 为 0。
- */
-export type SearchToolbarSize = Exclude<SizeType, 'large'> | 'default' | 'mini';
+export type SearchToolbarSize = SizeType | 'default';
 
 function getResponsiveColSpan(
   breakpoint: Breakpoint,
@@ -68,7 +65,7 @@ export type SearchToolbarProps = {
   labelCol?: { span?: number; offset?: number };
   labelAlign?: 'left' | 'right';
   /**
-   * @description 尺寸：`default` | `small` | `mini`（mini 时 padding 为 0）
+   * @description `default` 为默认尺寸，`small` 为紧凑尺寸，`large` 使用更大的控件、内边距和间距。
    * @default default
    */
   size?: SearchToolbarSize;
@@ -180,12 +177,11 @@ const SearchToolbar: FC<SearchToolbarProps> = ({
   const scopeExpand = expand ?? internalExpand;
   const { componentSize } = ConfigProvider.useConfig();
 
-  const mergedSize: SearchToolbarSize =
-    size ?? (componentSize === 'small' ? 'small' : 'default');
-  const isSmall = mergedSize === 'small';
-  const isMini = mergedSize === 'mini';
-  const formSize: SizeType = isSmall ? 'small' : 'middle';
-  const gap = isSmall ? 8 : 16;
+  const mergedSize = size ?? componentSize ?? 'default';
+  const formSize = mergedSize === 'default' ? 'middle' : mergedSize;
+  const isSmall = formSize === 'small';
+  const isLarge = formSize === 'large';
+  const gap = isSmall ? 8 : isLarge ? 24 : 16;
   const colSpan = getResponsiveColSpan(breakpoint, span, {
     xs,
     sm,
@@ -233,8 +229,8 @@ const SearchToolbar: FC<SearchToolbarProps> = ({
   const actions = (
     <Space
       className={`${prefixCls}-actions`}
-      wrap
-      size={isSmall ? 'small' : 'middle'}
+      wrap={false}
+      size={'small'}
     >
       {showReset && (
         <Button size={formSize} onClick={handleReset}>
@@ -274,7 +270,7 @@ const SearchToolbar: FC<SearchToolbarProps> = ({
         prefixCls,
         {
           [`${prefixCls}-small`]: isSmall,
-          [`${prefixCls}-mini`]: isMini,
+          [`${prefixCls}-large`]: isLarge,
         },
         hashId,
       )}
