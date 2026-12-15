@@ -10,8 +10,10 @@ export const genSearchToolbarStyle = (
       padding: token.padding,
       boxSizing: 'border-box',
       minWidth: 0,
-      [`.ant-form-item`]: {
-        marginBottom: 0,
+      [`.ant-form`]: {
+        [`.ant-form-item`]: {
+          marginBottom: 0,
+        },
       },
       [`.ant-form-inline .ant-form-item`]: {
         marginInlineEnd: 0,
