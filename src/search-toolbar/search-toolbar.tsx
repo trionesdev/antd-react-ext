@@ -7,27 +7,27 @@ import {
   Form,
   FormInstance,
   FormItemProps,
-  Grid,
   Row,
   Space,
+  theme,
 } from 'antd';
 import { SizeType } from 'antd/es/config-provider/SizeContext';
 import classNames from 'classnames';
-import React, { FC, useCallback, useMemo, useState } from 'react';
+import React, { FC, useCallback, useEffect, useRef, useState } from 'react';
 import { useCssInJs } from '../hooks';
 import { genSearchToolbarStyle } from './styled';
 
-const { useBreakpoint } = Grid;
-
 const prefixCls = 'triones-ant-search-toolbar';
+const breakpoints = ['xs', 'sm', 'md', 'lg', 'xl', 'xxl'] as const;
+type Breakpoint = (typeof breakpoints)[number];
+type ResponsiveSpans = Partial<Record<Breakpoint, number>>;
 
-type ResponsiveSpans = {
-  xs?: number;
-  sm?: number;
-  md?: number;
-  lg?: number;
-  xl?: number;
-  xxl?: number;
+const defaultSpan = 6;
+const defaultSpans: ResponsiveSpans = {
+  xs: 24,
+  sm: 12,
+  md: 8,
+  lg: defaultSpan,
 };
 
 /**
@@ -36,19 +36,26 @@ type ResponsiveSpans = {
 export type SearchToolbarSize = Exclude<SizeType, 'large'> | 'default' | 'mini';
 
 function getResponsiveColSpan(
-  screens: ReturnType<typeof useBreakpoint>,
-  span: number,
+  breakpoint: Breakpoint,
+  span: number | undefined,
   responsiveSpans: ResponsiveSpans,
 ): number {
-  const breakpoints = ['xxl', 'xl', 'lg', 'md', 'sm', 'xs'] as const;
-  const breakpoint = breakpoints.find(
-    (key) =>
-      (key === 'xs' || screens[key]) && responsiveSpans[key] !== undefined,
-  );
-  const value = breakpoint ? responsiveSpans[breakpoint]! : span;
+  let value = span ?? defaultSpan;
+
+  for (let index = breakpoints.indexOf(breakpoint); index >= 0; index--) {
+    const key = breakpoints[index];
+    const candidate =
+      responsiveSpans[key] ??
+      (span === undefined ? defaultSpans[key] : undefined);
+    if (candidate !== undefined) {
+      value = candidate;
+      break;
+    }
+  }
+
   return Number.isFinite(value)
     ? Math.min(24, Math.max(1, Math.floor(value)))
-    : 6;
+    : defaultSpan;
 }
 
 export type SearchToolbarProps = {
@@ -133,7 +140,7 @@ const SearchToolbar: FC<SearchToolbarProps> = ({
   onSearch,
   onSearchParamsChange,
   onReset,
-  span = 6,
+  span,
   form,
   xs,
   sm,
@@ -144,7 +151,31 @@ const SearchToolbar: FC<SearchToolbarProps> = ({
 }) => {
   const [internalForm] = Form.useForm();
   const usedForm = form ?? internalForm;
-  const screens = useBreakpoint();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [breakpoint, setBreakpoint] = useState<Breakpoint>('xs');
+  const {
+    token: { screenSM, screenMD, screenLG, screenXL, screenXXL },
+  } = theme.useToken();
+
+  // The collapse limit and action offset must use the same breakpoint as the grid.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (inline || !root || typeof ResizeObserver === 'undefined') return;
+
+    const thresholds: [Breakpoint, number][] = [
+      ['xxl', screenXXL],
+      ['xl', screenXL],
+      ['lg', screenLG],
+      ['md', screenMD],
+      ['sm', screenSM],
+    ];
+    const observer = new ResizeObserver(([entry]) => {
+      const { width } = entry.contentRect;
+      setBreakpoint(thresholds.find(([, min]) => width >= min)?.[0] ?? 'xs');
+    });
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [inline, screenSM, screenMD, screenLG, screenXL, screenXXL]);
   const [internalExpand, setInternalExpand] = useState(defaultExpand);
   const scopeExpand = expand ?? internalExpand;
   const { componentSize } = ConfigProvider.useConfig();
@@ -154,28 +185,26 @@ const SearchToolbar: FC<SearchToolbarProps> = ({
   const isSmall = mergedSize === 'small';
   const isMini = mergedSize === 'mini';
   const formSize: SizeType = isSmall ? 'small' : 'middle';
-  const gutter: [number, number] = isSmall ? [8, 8] : [16, 16];
-
+  const gap = isSmall ? 8 : 16;
+  const colSpan = getResponsiveColSpan(breakpoint, span, {
+    xs,
+    sm,
+    md,
+    lg,
+    xl,
+    xxl,
+  });
+  const rowColSize = Math.floor(24 / colSpan);
   const itemSize = items?.length ?? 0;
-
-  const colSpan = useMemo(
-    () => getResponsiveColSpan(screens, span, { xs, sm, md, lg, xl, xxl }),
-    [screens, span, xs, sm, md, lg, xl, xxl],
-  );
-
-  const { collapsedCount, offsetSpan, expandable } = useMemo(() => {
-    const rowColSize = Math.max(1, Math.floor(24 / colSpan));
-    const collapsedCount = Math.max(1, rowColSize - 1);
-    const visibleCount = scopeExpand
-      ? itemSize
-      : Math.min(itemSize, collapsedCount);
-    const usedColumns = visibleCount % rowColSize;
-    return {
-      collapsedCount,
-      offsetSpan: Math.max(0, 24 - (usedColumns + 1) * colSpan),
-      expandable: itemSize > collapsedCount,
-    };
-  }, [colSpan, itemSize, scopeExpand]);
+  const hasActions = showReset || showSearch;
+  const reserveActionCol = hasActions || itemSize > rowColSize;
+  const collapsedCount = Math.max(1, rowColSize - Number(reserveActionCol));
+  const expandable = itemSize > collapsedCount;
+  const visibleCount = scopeExpand
+    ? itemSize
+    : Math.min(itemSize, collapsedCount);
+  const usedColumns = visibleCount % rowColSize;
+  const offsetSpan = 24 - (usedColumns + 1) * colSpan;
 
   const handleReset = useCallback(() => {
     usedForm.resetFields();
@@ -202,7 +231,11 @@ const SearchToolbar: FC<SearchToolbarProps> = ({
   }, [expand, scopeExpand, afterExpandChange]);
 
   const actions = (
-    <Space wrap size={isSmall ? 'small' : 'middle'}>
+    <Space
+      className={`${prefixCls}-actions`}
+      wrap
+      size={isSmall ? 'small' : 'middle'}
+    >
       {showReset && (
         <Button size={formSize} onClick={handleReset}>
           {resetText}
@@ -235,6 +268,7 @@ const SearchToolbar: FC<SearchToolbarProps> = ({
 
   return (
     <div
+      ref={rootRef}
       className={classNames(
         className,
         prefixCls,
@@ -248,7 +282,10 @@ const SearchToolbar: FC<SearchToolbarProps> = ({
     >
       <Form
         form={usedForm}
-        layout={layout ?? (inline ? 'inline' : 'horizontal')}
+        layout={
+          layout ??
+          (inline ? 'inline' : breakpoint === 'xs' ? 'vertical' : 'horizontal')
+        }
         labelCol={labelCol}
         labelAlign={labelAlign}
         size={formSize}
@@ -262,17 +299,17 @@ const SearchToolbar: FC<SearchToolbarProps> = ({
         initialValues={initialValues}
       >
         {inline ? (
-          <Flex wrap gap={isSmall ? 8 : 16} align="start">
+          <Flex wrap gap={gap} align="start">
             {items?.map((item, index) => (
               <Form.Item
                 key={`${item.name?.toString() ?? index}-${index}`}
                 {...item}
               />
             ))}
-            {(showReset || showSearch) && actions}
+            {hasActions && actions}
           </Flex>
         ) : (
-          <Row gutter={gutter}>
+          <Row gutter={[rowColSize === 1 ? 0 : gap, gap]}>
             {items?.map((item, index) => (
               <Col
                 key={`${item.name?.toString() ?? index}-${index}`}
@@ -285,7 +322,7 @@ const SearchToolbar: FC<SearchToolbarProps> = ({
                 <Form.Item {...item} />
               </Col>
             ))}
-            {(showReset || showSearch || expandable) && (
+            {(hasActions || expandable) && (
               <Col
                 span={colSpan}
                 offset={offsetSpan}

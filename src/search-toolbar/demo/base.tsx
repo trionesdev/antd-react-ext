@@ -1,5 +1,5 @@
 import { SearchToolbar } from '@trionesdev/antd-react-ext';
-import { Flex, FormItemProps, Input, Select, Typography } from 'antd';
+import { Flex, FormItemProps, Input, Typography } from 'antd';
 import React from 'react';
 
 const items: FormItemProps[] = [
@@ -27,33 +27,23 @@ const items: FormItemProps[] = [
     label: '邮箱',
     name: 'email',
     children: <Input placeholder="请输入" />,
-  }
+  },
 ];
-
-const responsiveProps = {
-  span: 6,
-  xxl: 6,
-  xl: 6,
-  lg: 6,
-  md: 8,
-  sm: 12,
-  xs: 24,
-};
 
 export default () => {
   return (
     <Flex vertical gap={24}>
       <div>
         <Typography.Text type="secondary">default</Typography.Text>
-        <SearchToolbar {...responsiveProps} items={items} />
+        <SearchToolbar items={items} />
       </div>
       <div>
         <Typography.Text type="secondary">small</Typography.Text>
-        <SearchToolbar {...responsiveProps} size="small" items={items} />
+        <SearchToolbar size="small" items={items} />
       </div>
       <div>
         <Typography.Text type="secondary">mini</Typography.Text>
-        <SearchToolbar {...responsiveProps} size="mini" items={items} />
+        <SearchToolbar size="mini" items={items} />
       </div>
     </Flex>
   );
