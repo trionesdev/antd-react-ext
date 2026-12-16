@@ -9,21 +9,30 @@ export const genSearchToolbarStyle = (
     [`.${prefixCls}`]: {
       padding: token.padding,
       boxSizing: 'border-box',
-      [`.ant-form-item`]: {
-        // marginBottom: token.margin,
-        marginBottom: '0!important',
+      minWidth: 0,
+      [`.ant-form`]: {
+        [`.ant-form-item`]: {
+          marginBottom: 0,
+        },
+      },
+      [`.ant-form-inline .ant-form-item`]: {
+        marginInlineEnd: 0,
+      },
+      [`&-actions button`]: {
+        touchAction: 'manipulation',
+        '@media (any-pointer: coarse)': {
+          minWidth: 44,
+          minHeight: 44,
+        },
       },
       [`&-col-hidden`]: {
         display: 'none',
       },
       [`&-small`]: {
         padding: token.paddingSM,
-        [`.ant-form-item`]: {
-          marginBottom: token.marginSM,
-        },
       },
-      [`&-mini`]: {
-        padding: 0,
+      [`&-large`]: {
+        padding: token.paddingLG,
       },
     },
   };

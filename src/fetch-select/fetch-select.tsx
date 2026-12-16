@@ -1,93 +1,110 @@
-import {isEmpty, concat, debounce} from 'lodash-es';
-import React, {FC, memo, useCallback, useEffect, useMemo, useState} from 'react';
-import ExtSelect, {ExtSelectProps} from "../ext-select";
-import {SessionStorageUtils} from "@trionesdev/antd-react-ext";
 import { SearchConfig } from '@rc-component/select/lib/Select';
+import { SessionStorageUtils } from '@trionesdev/antd-react-ext';
+import { concat, debounce, isEmpty } from 'lodash-es';
+import React, { FC, memo, useCallback, useEffect, useMemo, useState } from 'react';
+import ExtSelect, { ExtSelectProps } from '../ext-select';
 
 export type FetchSelectProps = {
-  /**
-   * @description 初始化值选项,用于列表等场景的时候，Select 组件可以展示，不需要去请求选项
-   * @default
-   */
-  initialValueOptions?: any[];
-  /**
-   * @description 固定选项
-   * @default
-   */
+  /** 远程选项为空时用于展示的初始选项。 */
+  initialOptions?: any[];
+  /** 始终显示的固定选项。 */
   fixedOptions?: any[];
   /**
-   * @description 是否下拉的时候请求数据
+   * 是否在下拉打开时发起自动请求。关闭时，组件初始化后自动请求。
    * @default false
    */
-  dropdownFetch?: boolean;
+  fetchOnOpen?: boolean;
   /**
-   * @description 是否允许请求
+   * 是否允许调用远程请求函数。
    * @default true
    */
-  fetchEnable?: boolean;
+  fetchEnabled?: boolean;
   /**
-   * @description 是否每次都请求数据，默认只请求一次
+   * 启用 fetchOnOpen 后，是否每次打开下拉都请求选项。
    * @default false
    */
-  fetchAlways?: boolean;
-  fetchRequest?: (searchValue?: string) => Promise<any>;
-  defaultRender?: React.ReactNode;
+  refetchOnOpen?: boolean;
+  /** 接收可选搜索词并返回选项的异步函数。 */
+  fetchOptions?: (searchValue?: string) => Promise<any>;
   cacheKey?: string;
-  cacheExpire?: number;
+  /**
+   * 缓存有效期，单位为秒。
+   * @default 0
+   */
+  cacheTtlSeconds?: number;
   showSearch?: SearchConfig<any>;
+  /** @deprecated 请使用 initialOptions。 */
+  initialValueOptions?: FetchSelectProps['initialOptions'];
+  /** @deprecated 请使用 fetchOnOpen。 */
+  dropdownFetch?: FetchSelectProps['fetchOnOpen'];
+  /** @deprecated 请使用 fetchEnabled。 */
+  fetchEnable?: FetchSelectProps['fetchEnabled'];
+  /** @deprecated 请使用 refetchOnOpen。 */
+  fetchAlways?: FetchSelectProps['refetchOnOpen'];
+  /** @deprecated 请使用 fetchOptions。 */
+  fetchRequest?: FetchSelectProps['fetchOptions'];
+  /** @deprecated 请使用 cacheTtlSeconds。 */
+  cacheExpire?: FetchSelectProps['cacheTtlSeconds'];
 } & Omit<ExtSelectProps, 'options' | 'onDropdownVisibleChange'>;
-export const FetchSelect: FC<FetchSelectProps> = memo(({
-                                                           initialValueOptions = [],
-                                                           fixedOptions,
-                                                           dropdownFetch = false,
-                                                           fetchEnable = true,
-                                                           fetchAlways = false,
-                                                           fetchRequest,
-                                                           defaultRender,
-                                                           cacheKey,
-                                                           cacheExpire = 0,
-                                                           ...props
-                                                       }) => {
+
+export const FetchSelect: FC<FetchSelectProps> = memo(
+  ({
+    initialValueOptions,
+    dropdownFetch = false,
+    fetchEnable = true,
+    fetchAlways = false,
+    fetchRequest,
+    cacheExpire = 0,
+    initialOptions = initialValueOptions,
+    fixedOptions,
+    fetchOnOpen = dropdownFetch,
+    fetchEnabled = fetchEnable,
+    refetchOnOpen = fetchAlways,
+    fetchOptions = fetchRequest,
+    cacheKey,
+    cacheTtlSeconds = cacheExpire,
+    ...props
+  }) => {
     const [fetched, setFetched] = useState(false);
-    const [fetchedOptions, setFetchedOptions] = useState([])
+    const [fetchedOptions, setFetchedOptions] = useState([]);
 
     const options = useMemo(() => {
-        if (isEmpty(fetchedOptions)) {
-            return concat([], fixedOptions || [], initialValueOptions || [])
-        } else {
-            return concat([], fixedOptions || [], fetchedOptions || [])
-        }
-    }, [fixedOptions, initialValueOptions, fetchedOptions])
+      if (isEmpty(fetchedOptions)) {
+        return concat([], fixedOptions || [], initialOptions || []);
+      } else {
+        return concat([], fixedOptions || [], fetchedOptions || []);
+      }
+    }, [fixedOptions, initialOptions, fetchedOptions]);
 
     const handleQuery = useCallback(
-        (searchValue?: string) => {
-            const request =
-                fetchRequest && fetchEnable
-                    ? fetchRequest(searchValue)
-                    : Promise.resolve([]);
-            const data = SessionStorageUtils.getExpireItem(cacheKey, true);
-            if (data) {
-                setFetchedOptions(data || [])
-                setFetched(true);
-                return;
-            }
-            request
-                .then((data: any) => {
-                    setFetchedOptions(data || [])
-                    SessionStorageUtils.setExpireItem(cacheKey, data, cacheExpire);
-                })
-                .finally(() => {
-                    setFetched(true);
-                });
-        },
-      [cacheExpire, cacheKey, fetchEnable, fetchRequest],
+      (searchValue?: string) => {
+        const request =
+          fetchOptions && fetchEnabled
+            ? fetchOptions(searchValue)
+            : Promise.resolve([]);
+        const data = SessionStorageUtils.getExpireItem(cacheKey, true);
+        if (data) {
+          setFetchedOptions(data || []);
+          setFetched(true);
+          return;
+        }
+        request
+          .then((data: any) => {
+            setFetchedOptions(data || []);
+            SessionStorageUtils.setExpireItem(cacheKey, data, cacheTtlSeconds);
+          })
+          .finally(() => {
+            setFetched(true);
+          });
+      },
+      [cacheTtlSeconds, cacheKey, fetchEnabled, fetchOptions],
     );
 
     useEffect(() => {
-      if (!dropdownFetch) {
+      if (!fetchOnOpen) {
         handleQuery();
       }
-    }, [dropdownFetch,handleQuery]);
+    }, [fetchOnOpen, handleQuery]);
 
     return (
       <ExtSelect
@@ -98,17 +115,12 @@ export const FetchSelect: FC<FetchSelectProps> = memo(({
           onSearch: props.showSearch ? debounce(handleQuery, 500) : undefined,
         }}
         onOpenChange={(open: boolean) => {
-          if (
-            open &&
-            dropdownFetch &&
-            fetchEnable &&
-            (fetchAlways || !fetched)
-          ) {
+          if (open && fetchOnOpen && fetchEnabled && (refetchOnOpen || !fetched)) {
             handleQuery();
           }
           props.onOpenChange?.(open);
         }}
-        defaultRender={defaultRender}
       />
     );
-});
+  },
+);

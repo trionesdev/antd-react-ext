@@ -86,10 +86,11 @@ export default () => {
 
   return (
     <div style={{ height: 480, border: '1px solid #f0f0f0' }}>
-      <Layout direction="vertical">
+      <Layout orientation="vertical">
         <Layout.Item>
           <PageHeader
-            size="mini"
+            size="default"
+            style={{ padding: 0 }}
             showBack={false}
             title="用户管理"
             subTitle="配合 Layout 使用"
@@ -100,10 +101,11 @@ export default () => {
             <Menu items={menuItems} defaultSelectedKeys={['1']} />
           </Layout.Sider>
           <Layout.Item auto>
-            <Layout direction="vertical">
+            <Layout orientation="vertical">
               <Layout.Item>
                 <SearchToolbar
-                  size="mini"
+                  size="default"
+                  style={{ padding: 0 }}
                   span={8}
                   items={searchItems}
                 />

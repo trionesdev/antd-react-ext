@@ -2,7 +2,7 @@ import { Box } from '@trionesdev/antd-react-ext';
 import { Flex, Typography } from 'antd';
 import React from 'react';
 
-const sizes = ['mini', 'small', 'default', 'large'] as const;
+const sizes = ['small', 'default', 'large'] as const;
 
 export default () => {
   return (
@@ -15,6 +15,10 @@ export default () => {
           </Box>
         </div>
       ))}
+      <div>
+        <Typography.Text type="secondary">无内边距</Typography.Text>
+        <Box style={{ padding: 0 }}>无内边距的容器</Box>
+      </div>
       <div>
         <Typography.Text type="secondary">transparent</Typography.Text>
         <div style={{ background: '#f5f5f5', padding: 8 }}>

@@ -3,61 +3,56 @@ import {
   Button,
   Col,
   ConfigProvider,
+  Flex,
   Form,
   FormInstance,
   FormItemProps,
-  Grid,
   Row,
   Space,
+  theme,
 } from 'antd';
 import { SizeType } from 'antd/es/config-provider/SizeContext';
 import classNames from 'classnames';
-import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { FC, useCallback, useEffect, useRef, useState } from 'react';
 import { useCssInJs } from '../hooks';
 import { genSearchToolbarStyle } from './styled';
 
-const { useBreakpoint } = Grid;
-
 const prefixCls = 'triones-ant-search-toolbar';
+const breakpoints = ['xs', 'sm', 'md', 'lg', 'xl', 'xxl'] as const;
+type Breakpoint = (typeof breakpoints)[number];
+type ResponsiveSpans = Partial<Record<Breakpoint, number>>;
 
-type ResponsiveSpans = {
-  xs?: number;
-  sm?: number;
-  md?: number;
-  lg?: number;
-  xl?: number;
-  xxl?: number;
+const defaultSpan = 6;
+const defaultSpans: ResponsiveSpans = {
+  xs: 24,
+  sm: 12,
+  md: 8,
+  lg: defaultSpan,
 };
 
-/**
- * 与 PageHeader / Box 一致：`large` 不适用；`mini` 时 padding 为 0。
- */
-export type SearchToolbarSize = Exclude<SizeType, 'large'> | 'default' | 'mini';
+export type SearchToolbarSize = SizeType | 'default';
 
 function getResponsiveColSpan(
-  screens: ReturnType<typeof useBreakpoint>,
-  span: number,
+  breakpoint: Breakpoint,
+  span: number | undefined,
   responsiveSpans: ResponsiveSpans,
 ): number {
-  if (screens.xxl) return responsiveSpans.xxl ?? span;
-  if (screens.xl) return responsiveSpans.xl ?? span;
-  if (screens.lg) return responsiveSpans.lg ?? span;
-  if (screens.md) return responsiveSpans.md ?? span;
-  if (screens.sm) return responsiveSpans.sm ?? span;
-  if (screens.xs) return responsiveSpans.xs ?? span;
-  return span;
-}
+  let value = span ?? defaultSpan;
 
-function getCompensateColCount(
-  rowColSize: number,
-  itemSize: number,
-  expanded: boolean,
-): number {
-  if (expanded) {
-    const remainder = (itemSize + 1) % rowColSize;
-    return remainder === 0 ? 0 : rowColSize - remainder;
+  for (let index = breakpoints.indexOf(breakpoint); index >= 0; index--) {
+    const key = breakpoints[index];
+    const candidate =
+      responsiveSpans[key] ??
+      (span === undefined ? defaultSpans[key] : undefined);
+    if (candidate !== undefined) {
+      value = candidate;
+      break;
+    }
   }
-  return itemSize > rowColSize - 1 ? 0 : rowColSize - itemSize - 1;
+
+  return Number.isFinite(value)
+    ? Math.min(24, Math.max(1, Math.floor(value)))
+    : defaultSpan;
 }
 
 export type SearchToolbarProps = {
@@ -70,10 +65,42 @@ export type SearchToolbarProps = {
   labelCol?: { span?: number; offset?: number };
   labelAlign?: 'left' | 'right';
   /**
-   * @description 尺寸：`default` | `small` | `mini`（mini 时 padding 为 0）
+   * @description `default` 为默认尺寸，`small` 为紧凑尺寸，`large` 使用更大的控件、内边距和间距。
    * @default default
    */
   size?: SearchToolbarSize;
+  /**
+   * @description 是否内联模式
+   */
+  inline?: boolean;
+  /**
+   * @description 是否显示重置按钮
+   */
+  showReset?: boolean;
+  /**
+   * @description 重置按钮文本
+   */
+  resetText?: string;
+  /**
+   * @description 是否显示查询按钮
+   */
+  showSearch?: boolean;
+  /**
+   * @description 查询按钮文本
+   */
+  searchText?: string;
+  /**
+   * @description 收起按钮文本
+   */
+  closeText?: string;
+  /**
+   * @description 展开按钮文本
+   */
+  expandText?: string;
+  /**
+   * @description 是否在 values 变化时触发搜索
+   */
+  triggerSearchOnValuesChange?: boolean;
   initialValues?: any;
   afterExpandChange?: (expanded: boolean) => void;
   /**
@@ -97,12 +124,20 @@ const SearchToolbar: FC<SearchToolbarProps> = ({
   labelCol,
   labelAlign,
   size,
+  inline = false,
+  showReset = true,
+  resetText = '重置',
+  showSearch = true,
+  searchText = '查询',
+  closeText = '收起',
+  expandText = '展开',
+  triggerSearchOnValuesChange = false,
   initialValues,
   afterExpandChange,
   onSearch,
   onSearchParamsChange,
   onReset,
-  span = 6,
+  span,
   form,
   xs,
   sm,
@@ -113,69 +148,114 @@ const SearchToolbar: FC<SearchToolbarProps> = ({
 }) => {
   const [internalForm] = Form.useForm();
   const usedForm = form ?? internalForm;
-  const screens = useBreakpoint();
-  const [scopeExpand, setScopeExpand] = useState(expand ?? defaultExpand);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [breakpoint, setBreakpoint] = useState<Breakpoint>('xs');
+  const {
+    token: { screenSM, screenMD, screenLG, screenXL, screenXXL },
+  } = theme.useToken();
+
+  // The collapse limit and action offset must use the same breakpoint as the grid.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (inline || !root || typeof ResizeObserver === 'undefined') return;
+
+    const thresholds: [Breakpoint, number][] = [
+      ['xxl', screenXXL],
+      ['xl', screenXL],
+      ['lg', screenLG],
+      ['md', screenMD],
+      ['sm', screenSM],
+    ];
+    const observer = new ResizeObserver(([entry]) => {
+      const { width } = entry.contentRect;
+      setBreakpoint(thresholds.find(([, min]) => width >= min)?.[0] ?? 'xs');
+    });
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [inline, screenSM, screenMD, screenLG, screenXL, screenXXL]);
+  const [internalExpand, setInternalExpand] = useState(defaultExpand);
+  const scopeExpand = expand ?? internalExpand;
   const { componentSize } = ConfigProvider.useConfig();
 
-  const mergedSize: SearchToolbarSize =
-    size ?? (componentSize === 'small' ? 'small' : 'default');
-  const isSmall = mergedSize === 'small';
-  const isMini = mergedSize === 'mini';
-  const formSize: SizeType = isSmall ? 'small' : 'middle';
-  const gutter: [number, number] = isSmall ? [8, 8] : [16, 16];
-
+  const mergedSize = size ?? componentSize ?? 'default';
+  const formSize = mergedSize === 'default' ? 'middle' : mergedSize;
+  const isSmall = formSize === 'small';
+  const isLarge = formSize === 'large';
+  const gap = isSmall ? 8 : isLarge ? 24 : 16;
+  const colSpan = getResponsiveColSpan(breakpoint, span, {
+    xs,
+    sm,
+    md,
+    lg,
+    xl,
+    xxl,
+  });
+  const rowColSize = Math.floor(24 / colSpan);
   const itemSize = items?.length ?? 0;
-
-  const colSpan = useMemo(
-    () => getResponsiveColSpan(screens, span, { xs, sm, md, lg, xl, xxl }),
-    [screens, span, xs, sm, md, lg, xl, xxl],
-  );
-
-  const { rowColSize, offsetSpan, expandable } = useMemo(() => {
-    const rowColSize = 24 / colSpan;
-    const compensateColCount = getCompensateColCount(
-      rowColSize,
-      itemSize,
-      scopeExpand,
-    );
-
-    return {
-      rowColSize,
-      offsetSpan: colSpan * compensateColCount,
-      expandable: itemSize > rowColSize - 1,
-    };
-  }, [colSpan, itemSize, scopeExpand]);
-
-  const colSpanProps = useMemo(
-    () => ({ span, xs, sm, md, lg, xl, xxl }),
-    [span, xs, sm, md, lg, xl, xxl],
-  );
-
-  const handleSearch = useCallback(() => {
-    usedForm.validateFields().then((values: any) => {
-      onSearch?.(values);
-    });
-  }, [usedForm, onSearch]);
+  const hasActions = showReset || showSearch;
+  const reserveActionCol = hasActions || itemSize > rowColSize;
+  const collapsedCount = Math.max(1, rowColSize - Number(reserveActionCol));
+  const expandable = itemSize > collapsedCount;
+  const visibleCount = scopeExpand
+    ? itemSize
+    : Math.min(itemSize, collapsedCount);
+  const usedColumns = visibleCount % rowColSize;
+  const offsetSpan = 24 - (usedColumns + 1) * colSpan;
 
   const handleReset = useCallback(() => {
     usedForm.resetFields();
-    onSearchParamsChange?.({});
+    const values = usedForm.getFieldsValue(true);
+    onSearchParamsChange?.(values);
     onReset?.();
-  }, [usedForm, onSearchParamsChange, onReset]);
+    if (triggerSearchOnValuesChange) {
+      onSearch?.(values);
+    }
+  }, [
+    usedForm,
+    onSearchParamsChange,
+    onReset,
+    triggerSearchOnValuesChange,
+    onSearch,
+  ]);
 
   const handleToggleExpand = useCallback(() => {
-    setScopeExpand((prev) => !prev);
-  }, []);
-
-  useEffect(() => {
-    afterExpandChange?.(scopeExpand);
-  }, [scopeExpand, afterExpandChange]);
-
-  useEffect(() => {
-    if (expand !== undefined && expand !== scopeExpand) {
-      setScopeExpand(expand);
+    const nextExpand = !scopeExpand;
+    if (expand === undefined) {
+      setInternalExpand(nextExpand);
     }
-  }, [expand, scopeExpand]);
+    afterExpandChange?.(nextExpand);
+  }, [expand, scopeExpand, afterExpandChange]);
+
+  const actions = (
+    <Space
+      className={`${prefixCls}-actions`}
+      wrap={false}
+      size={'small'}
+    >
+      {showReset && (
+        <Button size={formSize} onClick={handleReset}>
+          {resetText}
+        </Button>
+      )}
+      {showSearch && (
+        <Button size={formSize} type="primary" htmlType="submit">
+          {searchText}
+        </Button>
+      )}
+      {!inline && expandable && (
+        <Button
+          size={formSize}
+          type="link"
+          aria-expanded={scopeExpand}
+          onClick={handleToggleExpand}
+          icon={scopeExpand ? <UpOutlined /> : <DownOutlined />}
+          iconPlacement="end"
+        >
+          {scopeExpand ? closeText : expandText}
+        </Button>
+      )}
+    </Space>
+  );
 
   const { hashId } = useCssInJs({
     prefix: prefixCls,
@@ -184,12 +264,13 @@ const SearchToolbar: FC<SearchToolbarProps> = ({
 
   return (
     <div
+      ref={rootRef}
       className={classNames(
         className,
         prefixCls,
         {
           [`${prefixCls}-small`]: isSmall,
-          [`${prefixCls}-mini`]: isMini,
+          [`${prefixCls}-large`]: isLarge,
         },
         hashId,
       )}
@@ -197,64 +278,57 @@ const SearchToolbar: FC<SearchToolbarProps> = ({
     >
       <Form
         form={usedForm}
-        layout={layout}
+        layout={
+          layout ??
+          (inline ? 'inline' : breakpoint === 'xs' ? 'vertical' : 'horizontal')
+        }
         labelCol={labelCol}
         labelAlign={labelAlign}
         size={formSize}
         onValuesChange={(_, allValues) => {
           onSearchParamsChange?.(allValues);
+          if (triggerSearchOnValuesChange) {
+            onSearch?.(allValues);
+          }
         }}
+        onFinish={onSearch}
         initialValues={initialValues}
       >
-        <Row gutter={gutter}>
-          {items?.map((item, index) => (
-            <Col
-              key={`${item.name?.toString() ?? index}-${index}`}
-              {...colSpanProps}
-              className={classNames({
-                [`${prefixCls}-col-hidden`]:
-                  index > rowColSize - 2 && !scopeExpand,
-              })}
-            >
-              <Form.Item {...item} />
-            </Col>
-          ))}
-          <Col
-            {...colSpanProps}
-            offset={offsetSpan}
-            style={{ textAlign: 'end' }}
-          >
-            <Form.Item>
-              <Space size={isSmall ? 'small' : 'middle'}>
-                <Button size={formSize} onClick={handleReset}>
-                  重置
-                </Button>
-                <Button size={formSize} type="primary" onClick={handleSearch}>
-                  查询
-                </Button>
-                {expandable && (
-                  <Button
-                    size={formSize}
-                    type="link"
-                    onClick={handleToggleExpand}
-                  >
-                    {scopeExpand ? (
-                      <>
-                        收起
-                        <UpOutlined rev={undefined} />
-                      </>
-                    ) : (
-                      <>
-                        展开
-                        <DownOutlined rev={undefined} />
-                      </>
-                    )}
-                  </Button>
-                )}
-              </Space>
-            </Form.Item>
-          </Col>
-        </Row>
+        {inline ? (
+          <Flex wrap gap={gap} align="start">
+            {items?.map((item, index) => (
+              <Form.Item
+                key={`${item.name?.toString() ?? index}-${index}`}
+                {...item}
+              />
+            ))}
+            {hasActions && actions}
+          </Flex>
+        ) : (
+          <Row gutter={[rowColSize === 1 ? 0 : gap, gap]}>
+            {items?.map((item, index) => (
+              <Col
+                key={`${item.name?.toString() ?? index}-${index}`}
+                span={colSpan}
+                className={classNames({
+                  [`${prefixCls}-col-hidden`]:
+                    index >= collapsedCount && !scopeExpand,
+                })}
+              >
+                <Form.Item {...item} />
+              </Col>
+            ))}
+            {(hasActions || expandable) && (
+              <Col
+                span={colSpan}
+                offset={offsetSpan}
+                style={{ textAlign: 'end' }}
+              >
+                <Form.Item>{actions}</Form.Item>
+              </Col>
+            )}
+          </Row>
+        )}
       </Form>
     </div>
   );

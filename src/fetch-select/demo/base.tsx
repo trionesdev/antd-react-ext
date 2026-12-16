@@ -5,14 +5,14 @@ export default () => {
   const [value, setValue] = React.useState(2);
   return (
     <FetchSelect
-      fetchRequest={() => {
+      fetchOptions={() => {
         return Promise.resolve([
           { id: 1, name: '小明' },
           { id: 2, name: '小红' },
         ]);
       }}
       fieldNames={{ label: 'name', value: 'id' }}
-      initialValueOptions={[{ id: 2, name: '小红' }]}
+      initialOptions={[{ id: 2, name: '小红' }]}
       value={value}
       onChange={setValue}
     />

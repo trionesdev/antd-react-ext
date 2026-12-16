@@ -8,15 +8,15 @@ export default () => {
   return (
     <div>
       <FetchSelect
-        fetchRequest={() => {
+        fetchOptions={() => {
           return Promise.resolve([
             { id: 1, name: '小明' },
             { id: 2, name: '小红' },
           ]);
         }}
         fieldNames={{ label: 'name', value: 'id' }}
-        dropdownFetch={true}
-        initialValueOptions={initialValueOption}
+        fetchOnOpen
+        initialOptions={initialValueOption}
         fixedOptions={[{ id: 4, name: '小蓝' }]}
         value={value}
         onChange={setValue}

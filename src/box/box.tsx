@@ -5,11 +5,7 @@ import React, { FC } from 'react';
 import { useCssInJs } from '../hooks';
 import { genBoxStyle } from './styles';
 
-/**
- * 容器尺寸：在 antd SizeType 基础上增加 `default`、`mini`。
- * `mini` 时 padding 为 0。
- */
-export type BoxSize = SizeType | 'default' | 'mini';
+export type BoxSize = SizeType | 'default';
 
 export type BoxProps = React.HTMLAttributes<HTMLDivElement> & {
   /**
@@ -24,7 +20,7 @@ export type BoxProps = React.HTMLAttributes<HTMLDivElement> & {
   style?: React.CSSProperties;
   children?: React.ReactNode;
   /**
-   * @description 尺寸，控制内边距。`mini` 为 0，其余对齐 antd token
+   * @description 尺寸，按 Ant Design 主题 token 设置内边距。
    * @default default
    */
   size?: BoxSize;
@@ -45,8 +41,6 @@ const resolveSizeClass = (
   size: BoxSize | undefined,
 ): string => {
   switch (size) {
-    case 'mini':
-      return `${prefixCls}-mini`;
     case 'small':
       return `${prefixCls}-small`;
     case 'large':

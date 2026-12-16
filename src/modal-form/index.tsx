@@ -4,67 +4,74 @@ import ReactDOM from 'react-dom/client';
 import { ModalForm as InternalModalForm, ModalFormProps } from './modal-form';
 
 type ModalCancelEvent = Parameters<NonNullable<ModalProps['onCancel']>>[0];
+type CloseResult = boolean | void | Promise<unknown>;
 
-type ModalFormShowProps = Omit<
-  ModalFormProps,
-  'open' | 'afterOpenChange' | 'onClose' | 'onCancel'
+type ModalFormShowProps<Values> = Omit<
+  ModalFormProps<Values>,
+  'open' | 'onCancel'
 > & {
-  /**
-   * @description 关闭回调，如果有回调函数，返回结果是 Promise.resolve(true) 的时候关闭。如果没有回调函数，直接关闭
-   * @default
-   */
-  onClose?: (e: SyntheticEvent) => Promise<any>;
-  /**
-   * @description 取消回调
-   * @default
-   */
-  onCancel?: (e: ModalCancelEvent) => Promise<any>;
+  /** 未提供 onCancel 时使用。返回 false 或拒绝 Promise 时保留弹窗。 */
+  onClose?: (e: SyntheticEvent) => CloseResult;
+  /** 返回 false 或拒绝 Promise 时保留弹窗。 */
+  onCancel?: (e: ModalCancelEvent) => CloseResult;
 };
-const show = (options?: ModalFormShowProps) => {
-  const div = document.createElement('div');
-  const body = document.body;
-  body.appendChild(div);
-  const root = ReactDOM.createRoot(div as HTMLElement);
 
-  function destroy() {
-    setTimeout(() => root.unmount());
-    if (div.parentNode) {
-      div.parentNode.removeChild(div);
+const show = <Values = any,>(options?: ModalFormShowProps<Values>) => {
+  const { onClose, onCancel, afterOpenChange, ...modalProps } = options ?? {};
+  const div = document.createElement('div');
+  document.body.appendChild(div);
+  const root = ReactDOM.createRoot(div);
+  let status: 'open' | 'checking' | 'closing' | 'closed' = 'open';
+
+  async function requestClose(event: ModalCancelEvent) {
+    if (status !== 'open') return;
+    status = 'checking';
+    try {
+      const callback = onCancel ?? onClose;
+      if ((await callback?.(event)) === false) {
+        status = 'open';
+        return;
+      }
+    } catch (error) {
+      status = 'open';
+      console.error(error);
+      return;
     }
+    status = 'closing';
+    render(false);
   }
 
-  const handleClose = (e: SyntheticEvent) => {
-    if (options?.onClose) {
-      options?.onClose(e).then((result) => {
-        destroy();
+  function handleAfterOpenChange(open: boolean) {
+    if (!open && status === 'closing') {
+      status = 'closed';
+      // Let React finish processing the modal's motion callback before unmounting.
+      queueMicrotask(() => {
+        root.unmount();
+        div.remove();
       });
-    } else {
-      destroy();
     }
-  };
+    afterOpenChange?.(open);
+  }
 
-  const handleCancel: NonNullable<ModalProps['onCancel']> = (e) => {
-    if (options?.onCancel) {
-      options?.onCancel?.(e).then((res) => {
-        destroy();
-      });
-    } else {
-      destroy();
-    }
-  };
+  function render(open: boolean) {
+    root.render(
+      <InternalModalForm<Values>
+        {...modalProps}
+        open={open}
+        destroyOnHidden={false}
+        onCancel={requestClose}
+        afterOpenChange={handleAfterOpenChange}
+      />,
+    );
+  }
 
-  root.render(
-    <InternalModalForm
-      {...options}
-      open={true}
-      onCancel={handleCancel}
-    />,
-  );
+  render(true);
 };
 
 type CompoundedComponent = typeof InternalModalForm & {
   show: typeof show;
 };
+
 export type { ModalFormProps };
 const ModalForm = InternalModalForm as CompoundedComponent;
 ModalForm.show = show;

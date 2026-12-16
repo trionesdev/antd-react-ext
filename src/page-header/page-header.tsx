@@ -12,17 +12,14 @@ import React, { FC } from 'react';
 import { useCssInJs } from '../hooks';
 import { genPageHeaderStyle } from './styles';
 
-/**
- * 与 antd Card / Box 一致：`large` 不适用；`mini` 时 padding 为 0。
- */
-export type PageHeaderSize = Exclude<SizeType, 'large'> | 'default' | 'mini';
+export type PageHeaderSize = Exclude<SizeType, 'large'> | 'default';
 
 export type PageHeaderProps = {
   className?: string;
   style?: React.CSSProperties;
   children?: React.ReactNode;
   /**
-   * @description 页头尺寸：`default` | `small` | `mini`（mini 时 padding 为 0）
+   * @description `default` 为默认尺寸，`small` 为紧凑尺寸。
    * @default default
    */
   size?: PageHeaderSize;
@@ -88,7 +85,6 @@ const PageHeader: FC<PageHeaderProps> = ({
   const mergedSize: PageHeaderSize =
     size ?? (componentSize === 'small' ? 'small' : 'default');
   const isSmall = mergedSize === 'small';
-  const isMini = mergedSize === 'mini';
 
   const { hashId } = useCssInJs({
     prefix: prefixCls,
@@ -132,7 +128,6 @@ const PageHeader: FC<PageHeaderProps> = ({
         prefixCls,
         {
           [`${prefixCls}-small`]: isSmall,
-          [`${prefixCls}-mini`]: isMini,
         },
         className,
         hashId,

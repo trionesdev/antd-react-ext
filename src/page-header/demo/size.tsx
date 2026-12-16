@@ -30,9 +30,10 @@ export default () => (
       />
     </div>
     <div>
-      <Typography.Text type="secondary">mini（padding 为 0）</Typography.Text>
+      <Typography.Text type="secondary">无内边距</Typography.Text>
       <PageHeader
-        size="mini"
+        size="default"
+        style={{ padding: 0 }}
         title="标题"
         subTitle="副标题"
         extra={[
