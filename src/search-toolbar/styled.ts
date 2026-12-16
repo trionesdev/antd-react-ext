@@ -18,13 +18,6 @@ export const genSearchToolbarStyle = (
       [`.ant-form-inline .ant-form-item`]: {
         marginInlineEnd: 0,
       },
-      [`&-actions button`]: {
-        touchAction: 'manipulation',
-        '@media (any-pointer: coarse)': {
-          minWidth: 44,
-          minHeight: 44,
-        },
-      },
       [`&-col-hidden`]: {
         display: 'none',
       },
